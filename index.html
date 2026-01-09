@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meal Generator</title>
+
+<style>
+body {
+  background: #fffbf0;
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+
+h1 {
+  color: #ff6f61;
+  margin-bottom: 10px;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+select, button {
+  padding: 12px 18px;
+  font-size: 16px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+}
+
+button {
+  background-color: #ff6f61;
+  color: white;
+}
+
+button:hover {
+  background-color: #ff3b2f;
+}
+
+.recipe-card {
+  background-color: #fff3e6;
+  border-radius: 12px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  max-width: 420px;
+  width: 100%;
+  overflow: hidden;
+  text-align: center;
+  animation: fadeSlide 0.5s ease;
+}
+
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.recipe-card img {
+  width: 100%;
+  height: 250px;
+  object-fit: cover;
+}
+
+.recipe-card h2 {
+  color: #ff6f61;
+  margin: 10px 0;
+}
+
+.recipe-card ul {
+  list-style: none;
+  padding: 0 20px;
+  text-align: left;
+}
+
+.recipe-card p {
+  padding: 0 20px 20px;
+}
+
+.favorite-btn {
+  background: none;
+  border: none;
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.favorites {
+  margin-top: 20px;
+  max-width: 420px;
+  width: 100%;
+}
+
+.favorites h3 {
+  color: #ff6f61;
+}
+
+.favorites ul {
+  list-style: none;
+  padding: 0;
+}
+
+.favorites li {
+  background: #fff;
+  margin-bottom: 6px;
+  padding: 8px;
+  border-radius: 6px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🍽 Meal Generator</h1>
+
+<div class="controls">
+  <select id="mealType">
+    <option value="Breakfast">🍳 Breakfast</option>
+    <option value="Lunch">🍔 Lunch</option>
+    <option value="Dinner">🍝 Dinner</option>
+  </select>
+  <button id="generateBtn">Generate Meal</button>
+</div>
+
+<div class="recipe-card" id="recipeCard">
+  <img id="recipeImage" src="" alt="Meal Image">
+  <h2 id="recipeTitle">Choose a meal</h2>
+  <button class="favorite-btn" id="favoriteBtn">🤍</button>
+  <ul id="recipeIngredients"></ul>
+  <p id="recipeInstructions"></p>
+</div>
+
+<div class="favorites">
+  <h3>⭐ Favorites</h3>
+  <ul id="favoritesList"></ul>
+</div>
+
+<script>
+const generateBtn = document.getElementById("generateBtn");
+const mealType = document.getElementById("mealType");
+const recipeTitle = document.getElementById("recipeTitle");
+const recipeIngredients = document.getElementById("recipeIngredients");
+const recipeInstructions = document.getElementById("recipeInstructions");
+const recipeImage = document.getElementById("recipeImage");
+const favoriteBtn = document.getElementById("favoriteBtn");
+const favoritesList = document.getElementById("favoritesList");
+const recipeCard = document.getElementById("recipeCard");
+
+let currentMeal = null;
+let favorites = JSON.parse(localStorage.getItem("favorites")) || [];
+
+renderFavorites();
+
+/* ===============================
+   5️⃣ AUTO MEAL-TIME DETECTION
+================================ */
+function autoSelectMealTime() {
+  const hour = new Date().getHours();
+
+  if (hour >= 5 && hour < 11) {
+    mealType.value = "Breakfast";
+  } else if (hour >= 11 && hour < 17) {
+    mealType.value = "Lunch";
+  } else {
+    mealType.value = "Dinner";
+  }
+}
+
+autoSelectMealTime();
+
+/* ===============================
+   API CATEGORY MAPPING (FIX)
+================================ */
+const categoryMap = {
+  Breakfast: ["Breakfast"],
+  Lunch: ["Chicken", "Seafood", "Beef"],
+  Dinner: ["Pasta", "Vegetarian", "Beef"]
+};
+
+generateBtn.addEventListener("click", async () => {
+  const selected = mealType.value;
+
+  const apiCategory =
+    categoryMap[selected][
+      Math.floor(Math.random() * categoryMap[selected].length)
+    ];
+
+  recipeCard.style.animation = "none";
+  recipeCard.offsetHeight;
+  recipeCard.style.animation = "fadeSlide 0.5s ease";
+
+  const response = await fetch(
+    `https://www.themealdb.com/api/json/v1/1/filter.php?c=${apiCategory}`
+  );
+  const data = await response.json();
+
+  if (!data.meals) return;
+
+  const meal = data.meals[Math.floor(Math.random() * data.meals.length)];
+
+  const detailsResponse = await fetch(
+    `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${meal.idMeal}`
+  );
+  const fullMeal = (await detailsResponse.json()).meals[0];
+
+  currentMeal = fullMeal;
+
+  recipeTitle.textContent = fullMeal.strMeal;
+  recipeImage.src = fullMeal.strMealThumb;
+  recipeInstructions.textContent = fullMeal.strInstructions;
+
+  recipeIngredients.innerHTML = "";
+  for (let i = 1; i <= 20; i++) {
+    const ing = fullMeal[`strIngredient${i}`];
+    if (ing && ing.trim() !== "") {
+      const li = document.createElement("li");
+      li.textContent = ing;
+      recipeIngredients.appendChild(li);
+    }
+  }
+
+  favoriteBtn.textContent =
+    favorites.some(f => f.idMeal === fullMeal.idMeal) ? "❤️" : "🤍";
+});
+
+favoriteBtn.addEventListener("click", () => {
+  if (!currentMeal) return;
+
+  const exists = favorites.find(f => f.idMeal === currentMeal.idMeal);
+
+  favorites = exists
+    ? favorites.filter(f => f.idMeal !== currentMeal.idMeal)
+    : [...favorites, currentMeal];
+
+  localStorage.setItem("favorites", JSON.stringify(favorites));
+  favoriteBtn.textContent = exists ? "🤍" : "❤️";
+  renderFavorites();
+});
+
+function renderFavorites() {
+  favoritesList.innerHTML = "";
+  favorites.forEach(meal => {
+    const li = document.createElement("li");
+    li.textContent = meal.strMeal;
+    favoritesList.appendChild(li);
+  });
+}
+</script>
+
+</body>
+</html>
